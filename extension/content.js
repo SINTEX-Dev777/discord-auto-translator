@@ -337,74 +337,40 @@
     return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }
 
-  async function clearComposerText(composer) {
-    composer.focus();
-    for (let attempt = 0; attempt < 3; attempt++) {
-      document.execCommand("selectAll", false, null);
-      await nextFrame();
-      await wait(25);
-
-      const sel = window.getSelection();
-      if (sel && sel.rangeCount === 0) {
-        const range = document.createRange();
-        range.selectNodeContents(composer);
-        sel.removeAllRanges();
-        sel.addRange(range);
-        await nextFrame();
-      }
-
-      document.execCommand("delete", false, null);
-      await nextFrame();
-      await wait(30);
-
-      if (getComposerText(composer).length === 0) {
-        return true;
-      }
-
-      try {
-        composer.dispatchEvent(
-          new InputEvent("beforeinput", {
-            inputType: "deleteContentBackward",
-            bubbles: true,
-            cancelable: true
-          })
-        );
-      } catch (_err) {}
-      await nextFrame();
-      await wait(30);
-
-      if (getComposerText(composer).length === 0) {
-        return true;
-      }
-    }
-    return getComposerText(composer).length === 0;
-  }
-
   async function replaceComposerText(composer, newText) {
     composer.focus();
-    await clearComposerText(composer);
+    // 1. Seleciona todo o texto e espera o Slate sincronizar em 2 frames
+    document.execCommand("selectAll", false, null);
+    await nextFrame();
+    await wait(30);
 
-    // Garante que o Slate reconheça o texto via beforeinput/execCommand
-    document.execCommand("insertText", false, newText);
+    // 2. Uma única transação: insere o texto traduzido por cima da seleção
+    let inserted = false;
+    try {
+      const dt = new DataTransfer();
+      dt.setData("text/plain", newText);
+      const pasteEvent = new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: dt
+      });
+      composer.dispatchEvent(pasteEvent);
+      inserted = true;
+    } catch (_err) {
+      inserted = false;
+    }
+
     await nextFrame();
     await wait(60);
 
-    // Se ainda não atualizou exatamente para o texto traduzido, tenta paste sintético
-    if (getComposerText(composer) !== newText.trim()) {
-      await clearComposerText(composer);
-      try {
-        const dt = new DataTransfer();
-        dt.setData("text/plain", newText);
-        composer.dispatchEvent(
-          new ClipboardEvent("paste", {
-            bubbles: true,
-            cancelable: true,
-            clipboardData: dt
-          })
-        );
-      } catch (_err) {}
+    // Fallback único caso o paste não substitua (nunca usa loop de delete que corrompe o Slate)
+    if (!inserted || getComposerText(composer) === "") {
+      composer.focus();
+      document.execCommand("selectAll", false, null);
       await nextFrame();
-      await wait(80);
+      document.execCommand("insertText", false, newText);
+      await nextFrame();
+      await wait(60);
     }
 
     return getComposerText(composer) === newText.trim();
@@ -461,18 +427,10 @@
       const translated = (result.translatedText || "").trim();
 
       if (translated) {
-        const ok = await replaceComposerText(composer, translated);
+        await replaceComposerText(composer, translated);
         if (sendAfter) {
-          if (ok) {
-            await wait(140);
-            if (getComposerText(composer) !== rawText) {
-              dispatchEnterToSend(composer);
-            } else {
-              showToast("Texto traduzido pronto — aperte Enter para enviar.", 2600);
-            }
-          } else {
-            showToast("Não consegui substituir no editor. Confira e aperte Enter.", 2600);
-          }
+          await wait(90);
+          dispatchEnterToSend(composer);
         } else {
           showToast(`Traduzido (${config.myLang.toUpperCase()} → ${config.theirLang.toUpperCase()})`);
         }
