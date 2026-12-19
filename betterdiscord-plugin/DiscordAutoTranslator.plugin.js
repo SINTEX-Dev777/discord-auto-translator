@@ -2,7 +2,7 @@
  * @name DiscordAutoTranslator
  * @author Antigravity
  * @description Traduz automaticamente mensagens recebidas e enviadas no Discord Desktop (PT-BR ⇄ Inglês e outros idiomas). Salva configuração por conversa.
- * @version 1.0.1
+ * @version 1.0.2
  */
 
 module.exports = class DiscordAutoTranslator {
@@ -351,14 +351,41 @@ module.exports = class DiscordAutoTranslator {
     return (composer.innerText || composer.textContent || "").replace(/\u200b/g, "").trim();
   }
 
+  getChannelIdFromUrl() {
+    const match = window.location.pathname.match(/\/channels\/[^/]+\/(\d+)/);
+    return match ? match[1] : null;
+  }
+
+  sendDirectViaDiscordApi(text) {
+    try {
+      const channelId = this.getChannelIdFromUrl();
+      if (!channelId || !window.BdApi?.Webpack?.getByKeys) return false;
+      const MessageActions = BdApi.Webpack.getByKeys("sendMessage", "editMessage");
+      if (!MessageActions || typeof MessageActions.sendMessage !== "function") return false;
+      MessageActions.sendMessage(channelId, {
+        content: text,
+        invalidEmojis: [],
+        validNonShortcutEmojis: []
+      });
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
   wait(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  nextFrame() {
+    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }
 
   async clearComposerText(composer) {
     composer.focus();
     for (let attempt = 0; attempt < 3; attempt++) {
       document.execCommand("selectAll", false, null);
+      await this.nextFrame();
       await this.wait(25);
 
       const sel = window.getSelection();
@@ -367,11 +394,12 @@ module.exports = class DiscordAutoTranslator {
         range.selectNodeContents(composer);
         sel.removeAllRanges();
         sel.addRange(range);
-        await this.wait(20);
+        await this.nextFrame();
       }
 
       document.execCommand("delete", false, null);
-      await this.wait(25);
+      await this.nextFrame();
+      await this.wait(30);
       if (this.getComposerText(composer).length === 0) return true;
 
       try {
@@ -383,7 +411,8 @@ module.exports = class DiscordAutoTranslator {
           })
         );
       } catch (_err) {}
-      await this.wait(25);
+      await this.nextFrame();
+      await this.wait(30);
       if (this.getComposerText(composer).length === 0) return true;
     }
     return this.getComposerText(composer).length === 0;
@@ -391,14 +420,11 @@ module.exports = class DiscordAutoTranslator {
 
   async replaceComposerText(composer, newText) {
     composer.focus();
-    const cleared = await this.clearComposerText(composer);
-    if (!cleared) {
-      document.execCommand("selectAll", false, null);
-      await this.wait(20);
-    }
+    await this.clearComposerText(composer);
 
     document.execCommand("insertText", false, newText);
-    await this.wait(30);
+    await this.nextFrame();
+    await this.wait(60);
 
     if (this.getComposerText(composer) !== newText.trim()) {
       await this.clearComposerText(composer);
@@ -409,8 +435,11 @@ module.exports = class DiscordAutoTranslator {
           new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dt })
         );
       } catch (_err) {}
-      await this.wait(35);
+      await this.nextFrame();
+      await this.wait(80);
     }
+
+    return this.getComposerText(composer) === newText.trim();
   }
 
   dispatchEnter(composer) {
@@ -460,11 +489,21 @@ module.exports = class DiscordAutoTranslator {
       const translated = (result.translatedText || "").trim();
 
       if (translated && !this.isSameLanguage(result.detectedSource, this.config.theirLang)) {
-        await this.replaceComposerText(composer, translated);
         if (sendAfter) {
-          await this.wait(45);
-          this.dispatchEnter(composer);
+          // Envio direto pela API interna do Discord (garante 100% que só a tradução seja enviada)
+          if (this.sendDirectViaDiscordApi(translated)) {
+            await this.clearComposerText(composer);
+            return;
+          }
+          const ok = await this.replaceComposerText(composer, translated);
+          if (ok && this.getComposerText(composer) !== raw) {
+            await this.wait(120);
+            this.dispatchEnter(composer);
+          } else {
+            this.showToast("Texto traduzido pronto — aperte Enter para enviar.");
+          }
         } else {
+          await this.replaceComposerText(composer, translated);
           this.showToast(`Traduzido → ${this.config.theirLang.toUpperCase()}`);
         }
       } else if (sendAfter) {

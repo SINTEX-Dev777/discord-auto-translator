@@ -333,11 +333,15 @@
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
+  function nextFrame() {
+    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }
+
   async function clearComposerText(composer) {
     composer.focus();
     for (let attempt = 0; attempt < 3; attempt++) {
-      // Seleciona todo o conteúdo e aguarda o Slate sincronizar a seleção interna
       document.execCommand("selectAll", false, null);
+      await nextFrame();
       await wait(25);
 
       const sel = window.getSelection();
@@ -346,17 +350,17 @@
         range.selectNodeContents(composer);
         sel.removeAllRanges();
         sel.addRange(range);
-        await wait(20);
+        await nextFrame();
       }
 
       document.execCommand("delete", false, null);
-      await wait(25);
+      await nextFrame();
+      await wait(30);
 
       if (getComposerText(composer).length === 0) {
         return true;
       }
 
-      // Fallback para ambientes onde execCommand('delete') não dispara o handler do Slate
       try {
         composer.dispatchEvent(
           new InputEvent("beforeinput", {
@@ -366,7 +370,8 @@
           })
         );
       } catch (_err) {}
-      await wait(25);
+      await nextFrame();
+      await wait(30);
 
       if (getComposerText(composer).length === 0) {
         return true;
@@ -377,20 +382,15 @@
 
   async function replaceComposerText(composer, newText) {
     composer.focus();
-    const cleared = await clearComposerText(composer);
+    await clearComposerText(composer);
 
-    // Só insere o texto traduzido depois de garantir que o editor foi limpo
-    if (!cleared) {
-      document.execCommand("selectAll", false, null);
-      await wait(20);
-    }
-
+    // Garante que o Slate reconheça o texto via beforeinput/execCommand
     document.execCommand("insertText", false, newText);
-    await wait(30);
+    await nextFrame();
+    await wait(60);
 
-    // Fallback com paste sintético caso insertText não tenha atualizado o Slate
-    const current = getComposerText(composer);
-    if (current !== newText.trim()) {
+    // Se ainda não atualizou exatamente para o texto traduzido, tenta paste sintético
+    if (getComposerText(composer) !== newText.trim()) {
       await clearComposerText(composer);
       try {
         const dt = new DataTransfer();
@@ -403,8 +403,11 @@
           })
         );
       } catch (_err) {}
-      await wait(35);
+      await nextFrame();
+      await wait(80);
     }
+
+    return getComposerText(composer) === newText.trim();
   }
 
   function dispatchEnterToSend(composer) {
@@ -457,10 +460,19 @@
       const translated = (result.translatedText || "").trim();
 
       if (translated && !isSameLanguage(result.detectedSource, config.theirLang)) {
-        await replaceComposerText(composer, translated);
+        const ok = await replaceComposerText(composer, translated);
         if (sendAfter) {
-          await wait(45);
-          dispatchEnterToSend(composer);
+          if (ok) {
+            await wait(120);
+            // Segurança: nunca envia se ainda estiver igual ao texto original
+            if (getComposerText(composer) !== rawText) {
+              dispatchEnterToSend(composer);
+            } else {
+              showToast("Texto traduzido pronto — aperte Enter para enviar.", 2600);
+            }
+          } else {
+            showToast("Não consegui substituir no editor. Confira e aperte Enter.", 2600);
+          }
         } else {
           showToast(`Traduzido (${result.detectedSource?.toUpperCase() || "AUTO"} → ${config.theirLang.toUpperCase()})`);
         }
