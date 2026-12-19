@@ -18,6 +18,37 @@ function normalizeLang(lang) {
   return lower;
 }
 
+async function translateWithChromeEx(text, sourceLang, targetLang) {
+  const sl = sourceLang || "auto";
+  const tl = targetLang || "pt-BR";
+  const url =
+    `https://clients5.google.com/translate_a/t?client=dict-chrome-ex` +
+    `&sl=${encodeURIComponent(sl)}` +
+    `&tl=${encodeURIComponent(tl)}` +
+    `&q=${encodeURIComponent(text)}`;
+
+  const response = await fetch(url, { method: "GET" });
+  if (!response.ok) {
+    throw new Error(`Google Chrome Translate HTTP ${response.status}`);
+  }
+  const data = await response.json();
+  // Com sl=auto retorna [[textoTraduzido, idiomaDetectado]]; com sl fixo retorna [textoTraduzido]
+  let translatedText = "";
+  let detectedSource = sl;
+
+  if (Array.isArray(data) && Array.isArray(data[0])) {
+    translatedText = data.map((row) => row?.[0] || "").join("").trim();
+    detectedSource = typeof data[0][1] === "string" ? data[0][1] : sl;
+  } else if (Array.isArray(data)) {
+    translatedText = data.map((item) => (typeof item === "string" ? item : "")).join("").trim();
+  }
+
+  if (!translatedText) {
+    throw new Error("Resposta vazia do Google Chrome Translate");
+  }
+  return { translatedText, detectedSource, provider: "google-chrome-ex" };
+}
+
 async function translateWithGoogle(text, sourceLang, targetLang) {
   const sl = sourceLang || "auto";
   const tl = targetLang || "en";
@@ -42,7 +73,7 @@ async function translateWithGoogle(text, sourceLang, targetLang) {
     .trim();
 
   const detectedSource = typeof data[2] === "string" ? data[2] : sl;
-  return { translatedText, detectedSource, provider: "google" };
+  return { translatedText, detectedSource, provider: "google-gtx" };
 }
 
 async function translateWithMyMemory(text, sourceLang, targetLang) {
@@ -76,24 +107,30 @@ async function translateText(text, sourceLang, targetLang) {
     return { ...translationCache.get(cacheKey), cached: true };
   }
 
+  // Prioridade: mesmo sistema do Google Tradutor (Chrome -> GTX -> MyMemory apenas como último recurso)
   try {
-    const result = await translateWithGoogle(cleanText, sourceLang, targetLang);
+    const result = await translateWithChromeEx(cleanText, sourceLang, targetLang);
     setCache(cacheKey, result);
     return result;
-  } catch (googleErr) {
-    // Fallback para MyMemory caso o endpoint do Google falhe temporariamente
+  } catch (chromeExErr) {
     try {
-      const fallbackResult = await translateWithMyMemory(
-        cleanText,
-        normalizeLang(sourceLang),
-        targetLang
-      );
-      setCache(cacheKey, fallbackResult);
-      return fallbackResult;
-    } catch (fallbackErr) {
-      throw new Error(
-        `Falha ao traduzir (Google: ${googleErr.message}; MyMemory: ${fallbackErr.message})`
-      );
+      const gtxResult = await translateWithGoogle(cleanText, sourceLang, targetLang);
+      setCache(cacheKey, gtxResult);
+      return gtxResult;
+    } catch (googleErr) {
+      try {
+        const fallbackResult = await translateWithMyMemory(
+          cleanText,
+          normalizeLang(sourceLang),
+          targetLang
+        );
+        setCache(cacheKey, fallbackResult);
+        return fallbackResult;
+      } catch (fallbackErr) {
+        throw new Error(
+          `Falha ao traduzir (Google Chrome: ${chromeExErr.message}; Google GTX: ${googleErr.message}; MyMemory: ${fallbackErr.message})`
+        );
+      }
     }
   }
 }

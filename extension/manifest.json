@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Discord Auto Translator (PT-BR ⇄ Idioma)",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Traduz automaticamente mensagens recebidas e enviadas no Discord Web (PT-BR ⇄ Inglês e outros idiomas).",
   "permissions": [
     "storage",
     "activeTab"
   ],
   "host_permissions": [
+    "https://clients5.google.com/*",
     "https://translate.googleapis.com/*",
     "https://api.mymemory.translated.net/*"
   ],

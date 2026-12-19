@@ -2,7 +2,7 @@
  * @name DiscordAutoTranslator
  * @author Antigravity
  * @description Traduz automaticamente mensagens recebidas e enviadas no Discord Desktop (PT-BR ⇄ Inglês e outros idiomas). Salva configuração por conversa.
- * @version 1.0.4
+ * @version 1.0.5
  */
 
 module.exports = class DiscordAutoTranslator {
@@ -132,33 +132,59 @@ module.exports = class DiscordAutoTranslator {
     const key = `${sourceLang || "auto"}|${targetLang}|${clean}`;
     if (this.cache.has(key)) return this.cache.get(key);
 
+    // 1. Mesmo endpoint usado pelo Google Tradutor do Chrome
     try {
+      const sl = sourceLang || "auto";
+      const tl = targetLang || "pt-BR";
       const url =
-        `https://translate.googleapis.com/translate_a/single?client=gtx` +
-        `&sl=${encodeURIComponent(sourceLang || "auto")}` +
-        `&tl=${encodeURIComponent(targetLang || "en")}` +
-        `&dt=t&q=${encodeURIComponent(clean)}`;
+        `https://clients5.google.com/translate_a/t?client=dict-chrome-ex` +
+        `&sl=${encodeURIComponent(sl)}` +
+        `&tl=${encodeURIComponent(tl)}` +
+        `&q=${encodeURIComponent(clean)}`;
       const data = await this.fetchJson(url);
-      const translatedText = data[0]
-        .map((seg) => (Array.isArray(seg) ? seg[0] : ""))
-        .join("")
-        .trim();
-      const result = {
-        translatedText,
-        detectedSource: typeof data[2] === "string" ? data[2] : sourceLang || "auto"
-      };
+      let translatedText = "";
+      let detectedSource = sl;
+      if (Array.isArray(data) && Array.isArray(data[0])) {
+        translatedText = data.map((row) => row?.[0] || "").join("").trim();
+        detectedSource = typeof data[0][1] === "string" ? data[0][1] : sl;
+      } else if (Array.isArray(data)) {
+        translatedText = data.map((item) => (typeof item === "string" ? item : "")).join("").trim();
+      }
+      if (!translatedText) throw new Error("Empty dict-chrome-ex response");
+      const result = { translatedText, detectedSource };
       this.setCache(key, result);
       return result;
-    } catch (_err) {
-      const sl = sourceLang && sourceLang !== "auto" ? sourceLang : "en";
-      const url =
-        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}` +
-        `&langpair=${encodeURIComponent(`${sl}|${targetLang}`)}`;
-      const data = await this.fetchJson(url);
-      const translatedText = data?.responseData?.translatedText?.trim() || "";
-      const result = { translatedText, detectedSource: sl };
-      this.setCache(key, result);
-      return result;
+    } catch (_chromeErr) {
+      // 2. Endpoint secundário do Google Tradutor (GTX)
+      try {
+        const url =
+          `https://translate.googleapis.com/translate_a/single?client=gtx` +
+          `&sl=${encodeURIComponent(sourceLang || "auto")}` +
+          `&tl=${encodeURIComponent(targetLang || "en")}` +
+          `&dt=t&q=${encodeURIComponent(clean)}`;
+        const data = await this.fetchJson(url);
+        const translatedText = data[0]
+          .map((seg) => (Array.isArray(seg) ? seg[0] : ""))
+          .join("")
+          .trim();
+        const result = {
+          translatedText,
+          detectedSource: typeof data[2] === "string" ? data[2] : sourceLang || "auto"
+        };
+        this.setCache(key, result);
+        return result;
+      } catch (_gtxErr) {
+        // 3. Fallback final: MyMemory
+        const sl = sourceLang && sourceLang !== "auto" ? sourceLang : "en";
+        const url =
+          `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}` +
+          `&langpair=${encodeURIComponent(`${sl}|${targetLang}`)}`;
+        const data = await this.fetchJson(url);
+        const translatedText = data?.responseData?.translatedText?.trim() || "";
+        const result = { translatedText, detectedSource: sl };
+        this.setCache(key, result);
+        return result;
+      }
     }
   }
 
