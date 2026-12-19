@@ -2,7 +2,7 @@
  * @name DiscordAutoTranslator
  * @author Antigravity
  * @description Traduz automaticamente mensagens recebidas e enviadas no Discord Desktop (PT-BR ⇄ Inglês e outros idiomas). Salva configuração por conversa.
- * @version 1.0.2
+ * @version 1.0.3
  */
 
 module.exports = class DiscordAutoTranslator {
@@ -485,19 +485,21 @@ module.exports = class DiscordAutoTranslator {
     composer.classList.add("dat-composer-translating");
 
     try {
-      const result = await this.translateText(raw, "auto", this.config.theirLang);
+      const sourceLang = this.config.myLang === "pt-BR" ? "pt" : this.config.myLang || "auto";
+      const result = await this.translateText(raw, sourceLang, this.config.theirLang);
       const translated = (result.translatedText || "").trim();
 
-      if (translated && !this.isSameLanguage(result.detectedSource, this.config.theirLang)) {
+      if (translated) {
         if (sendAfter) {
+          // Mostra brevemente a tradução no editor antes de enviar
+          await this.replaceComposerText(composer, translated);
+          await this.wait(120);
           // Envio direto pela API interna do Discord (garante 100% que só a tradução seja enviada)
           if (this.sendDirectViaDiscordApi(translated)) {
             await this.clearComposerText(composer);
             return;
           }
-          const ok = await this.replaceComposerText(composer, translated);
-          if (ok && this.getComposerText(composer) !== raw) {
-            await this.wait(120);
+          if (this.getComposerText(composer) !== raw) {
             this.dispatchEnter(composer);
           } else {
             this.showToast("Texto traduzido pronto — aperte Enter para enviar.");
@@ -535,7 +537,7 @@ module.exports = class DiscordAutoTranslator {
 
     const composer = this.findComposer();
     if (!composer || !(event.target === composer || composer.contains(event.target))) return;
-    if (document.querySelector('[class*="autocomplete"]')) return;
+    if (document.querySelector('[role="listbox"]')) return;
     if (!this.getComposerText(composer)) return;
 
     if (this.isTranslatingOutgoing) {

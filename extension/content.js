@@ -456,15 +456,15 @@
     showToast(`Traduzindo → ${config.theirLang.toUpperCase()}...`, 1600);
 
     try {
-      const result = await requestTranslation(rawText, "auto", config.theirLang);
+      const sourceLang = config.myLang === "pt-BR" ? "pt" : config.myLang || "auto";
+      const result = await requestTranslation(rawText, sourceLang, config.theirLang);
       const translated = (result.translatedText || "").trim();
 
-      if (translated && !isSameLanguage(result.detectedSource, config.theirLang)) {
+      if (translated) {
         const ok = await replaceComposerText(composer, translated);
         if (sendAfter) {
           if (ok) {
-            await wait(120);
-            // Segurança: nunca envia se ainda estiver igual ao texto original
+            await wait(140);
             if (getComposerText(composer) !== rawText) {
               dispatchEnterToSend(composer);
             } else {
@@ -474,10 +474,9 @@
             showToast("Não consegui substituir no editor. Confira e aperte Enter.", 2600);
           }
         } else {
-          showToast(`Traduzido (${result.detectedSource?.toUpperCase() || "AUTO"} → ${config.theirLang.toUpperCase()})`);
+          showToast(`Traduzido (${config.myLang.toUpperCase()} → ${config.theirLang.toUpperCase()})`);
         }
       } else if (sendAfter) {
-        // Já está no idioma de destino, envia normalmente
         dispatchEnterToSend(composer);
       }
     } catch (err) {
@@ -513,8 +512,8 @@
       return;
     }
 
-    // Não interfere com menus de autocomplete do Discord (@menção, :emoji:, /comando)
-    const autocompleteOpen = document.querySelector('[class*="autocomplete"]');
+    // Não interfere com menus de autocomplete abertos (@menção, :emoji:, /comando)
+    const autocompleteOpen = document.querySelector('[role="listbox"]');
     if (autocompleteOpen) return;
 
     const text = getComposerText(composer);
