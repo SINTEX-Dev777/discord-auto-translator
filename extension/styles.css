@@ -1,0 +1,233 @@
+/* styles.css - Tema escuro alinhado ao Discord */
+
+#dat-floating-root {
+  position: fixed;
+  top: 56px;
+  right: 20px;
+  z-index: 99999;
+  font-family: "gg sans", "Noto Sans", "Segoe UI", system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.dat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #2b2d31;
+  color: #dbdee1;
+  border: 1px solid #3f4147;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.dat-chip:hover {
+  background: #35373c;
+  border-color: #5865f2;
+}
+
+.dat-chip.dat-active {
+  background: #1f2a24;
+  border-color: #23a55a;
+  color: #f2f3f5;
+}
+
+.dat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #80848e;
+}
+
+.dat-chip.dat-active .dat-dot {
+  background: #23a55a;
+  box-shadow: 0 0 6px #23a55a;
+}
+
+.dat-panel {
+  display: none;
+  width: 268px;
+  background: #2b2d31;
+  color: #dbdee1;
+  border: 1px solid #3f4147;
+  border-radius: 10px;
+  padding: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  flex-direction: column;
+  gap: 9px;
+}
+
+.dat-panel.dat-open {
+  display: flex;
+}
+
+.dat-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #f2f3f5;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #3f4147;
+}
+
+.dat-close-btn {
+  background: transparent;
+  border: none;
+  color: #949ba4;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+
+.dat-close-btn:hover {
+  background: #3f4147;
+  color: #f2f3f5;
+}
+
+.dat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.dat-switch-row {
+  cursor: pointer;
+}
+
+.dat-switch-row input[type="checkbox"] {
+  accent-color: #5865f2;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.dat-label {
+  color: #b5bac1;
+}
+
+.dat-select {
+  background: #1e1f22;
+  color: #f2f3f5;
+  border: 1px solid #3f4147;
+  border-radius: 5px;
+  padding: 4px 6px;
+  font-size: 12px;
+  max-width: 145px;
+}
+
+.dat-action-btn {
+  margin-top: 2px;
+  background: #5865f2;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.dat-action-btn:hover {
+  background: #4752c4;
+}
+
+.dat-hint {
+  font-size: 11px;
+  line-height: 1.35;
+  color: #949ba4;
+}
+
+.dat-hint code {
+  background: #1e1f22;
+  color: #f2f3f5;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+/* Bloco de tradução abaixo das mensagens recebidas */
+.dat-translation-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 3px;
+  padding: 4px 8px;
+  border-left: 3px solid #5865f2;
+  background: rgba(88, 101, 242, 0.08);
+  border-radius: 0 5px 5px 0;
+  font-size: 0.92em;
+  line-height: 1.35;
+  color: #dbdee1;
+}
+
+.dat-translation-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #949cf7;
+  background: rgba(88, 101, 242, 0.18);
+  padding: 1px 5px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.dat-translation-text {
+  color: #e3e5e8;
+  word-break: break-word;
+}
+
+.dat-original-hidden {
+  display: none !important;
+}
+
+.dat-toggle-original {
+  background: transparent;
+  border: 1px solid #4e5058;
+  color: #b5bac1;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  margin-left: auto;
+}
+
+.dat-toggle-original:hover {
+  color: #f2f3f5;
+  border-color: #949ba4;
+}
+
+.dat-composer-translating {
+  outline: 1px solid #5865f2 !important;
+  border-radius: 6px;
+}
+
+.dat-toast {
+  background: #1e1f22;
+  color: #f2f3f5;
+  border: 1px solid #3f4147;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 11px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.dat-toast.dat-toast-visible {
+  opacity: 1;
+  transform: translateY(0);
+}

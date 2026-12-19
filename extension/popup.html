@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Discord Auto Translator</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 14px;
+      width: 260px;
+      background: #2b2d31;
+      color: #dbdee1;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 13px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: #f2f3f5;
+    }
+    .status {
+      font-size: 12px;
+      color: #949ba4;
+      margin-bottom: 10px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 9px;
+      gap: 8px;
+    }
+    select {
+      background: #1e1f22;
+      color: #f2f3f5;
+      border: 1px solid #3f4147;
+      border-radius: 5px;
+      padding: 4px 6px;
+      font-size: 12px;
+    }
+    input[type="checkbox"] {
+      accent-color: #5865f2;
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+    .note {
+      margin-top: 10px;
+      font-size: 11px;
+      color: #949ba4;
+      line-height: 1.4;
+      border-top: 1px solid #3f4147;
+      padding-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Discord Auto Translator</h1>
+  <div class="status" id="status">Abra uma aba do Discord Web.</div>
+
+  <div id="controls" style="display: none;">
+    <label class="row">
+      <span>Ativar neste chat</span>
+      <input type="checkbox" id="enabled" />
+    </label>
+    <div class="row">
+      <span>Meu idioma</span>
+      <select id="myLang">
+        <option value="pt-BR">PT-BR</option>
+        <option value="en">EN</option>
+        <option value="es">ES</option>
+        <option value="fr">FR</option>
+        <option value="de">DE</option>
+      </select>
+    </div>
+    <div class="row">
+      <span>Idioma do contato</span>
+      <select id="theirLang">
+        <option value="en">EN</option>
+        <option value="es">ES</option>
+        <option value="fr">FR</option>
+        <option value="de">DE</option>
+        <option value="it">IT</option>
+        <option value="ja">JA</option>
+        <option value="ko">KO</option>
+        <option value="zh-CN">ZH</option>
+        <option value="ru">RU</option>
+        <option value="pt-BR">PT-BR</option>
+      </select>
+    </div>
+    <label class="row">
+      <span>Traduzir ao enviar</span>
+      <input type="checkbox" id="autoSend" />
+    </label>
+    <label class="row">
+      <span>Traduzir recebidas</span>
+      <input type="checkbox" id="autoReceive" />
+    </label>
+  </div>
+
+  <div class="note">
+    Prefixe com <code>//</code> para enviar sem traduzir.<br />
+    Atalho <code>Alt+T</code>: traduzir rascunho antes de enviar.
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
