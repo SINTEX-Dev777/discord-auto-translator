@@ -329,41 +329,82 @@
     return (composer.innerText || composer.textContent || "").replace(/\u200b/g, "").trim();
   }
 
-  function replaceComposerText(composer, newText) {
+  function wait(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  async function clearComposerText(composer) {
     composer.focus();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      // Seleciona todo o conteúdo e aguarda o Slate sincronizar a seleção interna
+      document.execCommand("selectAll", false, null);
+      await wait(25);
 
-    // Seleciona todo o conteúdo atual dentro do editor Slate
-    const selection = window.getSelection();
-    const range = document.createRange();
-    range.selectNodeContents(composer);
-    selection.removeAllRanges();
-    selection.addRange(range);
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount === 0) {
+        const range = document.createRange();
+        range.selectNodeContents(composer);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        await wait(20);
+      }
 
-    // Primeiro tenta colar via evento sintético (Slate entende nativamente)
-    let inserted = false;
-    try {
-      const dt = new DataTransfer();
-      dt.setData("text/plain", newText);
-      const pasteEvent = new ClipboardEvent("paste", {
-        bubbles: true,
-        cancelable: true,
-        clipboardData: dt
-      });
-      composer.dispatchEvent(pasteEvent);
-      inserted = true;
-    } catch (_err) {
-      inserted = false;
+      document.execCommand("delete", false, null);
+      await wait(25);
+
+      if (getComposerText(composer).length === 0) {
+        return true;
+      }
+
+      // Fallback para ambientes onde execCommand('delete') não dispara o handler do Slate
+      try {
+        composer.dispatchEvent(
+          new InputEvent("beforeinput", {
+            inputType: "deleteContentBackward",
+            bubbles: true,
+            cancelable: true
+          })
+        );
+      } catch (_err) {}
+      await wait(25);
+
+      if (getComposerText(composer).length === 0) {
+        return true;
+      }
+    }
+    return getComposerText(composer).length === 0;
+  }
+
+  async function replaceComposerText(composer, newText) {
+    composer.focus();
+    const cleared = await clearComposerText(composer);
+
+    // Só insere o texto traduzido depois de garantir que o editor foi limpo
+    if (!cleared) {
+      document.execCommand("selectAll", false, null);
+      await wait(20);
     }
 
-    // Fallback via execCommand se o texto não tiver sido substituído
-    setTimeout(() => {
-      const current = getComposerText(composer);
-      if (!inserted || current !== newText.trim()) {
-        composer.focus();
-        document.execCommand("selectAll", false, null);
-        document.execCommand("insertText", false, newText);
-      }
-    }, 15);
+    document.execCommand("insertText", false, newText);
+    await wait(30);
+
+    // Fallback com paste sintético caso insertText não tenha atualizado o Slate
+    const current = getComposerText(composer);
+    if (current !== newText.trim()) {
+      await clearComposerText(composer);
+      try {
+        const dt = new DataTransfer();
+        dt.setData("text/plain", newText);
+        composer.dispatchEvent(
+          new ClipboardEvent("paste", {
+            bubbles: true,
+            cancelable: true,
+            clipboardData: dt
+          })
+        );
+      } catch (_err) {}
+      await wait(35);
+    }
   }
 
   function dispatchEnterToSend(composer) {
@@ -394,9 +435,10 @@
       const stripped = rawText.startsWith("//")
         ? rawText.slice(2).trimStart()
         : rawText.slice(5).trimStart();
-      replaceComposerText(composer, stripped);
+      await replaceComposerText(composer, stripped);
       if (sendAfter) {
-        setTimeout(() => dispatchEnterToSend(composer), 60);
+        await wait(40);
+        dispatchEnterToSend(composer);
       }
       return;
     }
@@ -415,9 +457,10 @@
       const translated = (result.translatedText || "").trim();
 
       if (translated && !isSameLanguage(result.detectedSource, config.theirLang)) {
-        replaceComposerText(composer, translated);
+        await replaceComposerText(composer, translated);
         if (sendAfter) {
-          setTimeout(() => dispatchEnterToSend(composer), 80);
+          await wait(45);
+          dispatchEnterToSend(composer);
         } else {
           showToast(`Traduzido (${result.detectedSource?.toUpperCase() || "AUTO"} → ${config.theirLang.toUpperCase()})`);
         }
